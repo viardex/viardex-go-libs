@@ -1,0 +1,143 @@
+package jwt
+
+import (
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/golang-jwt/jwt/v5"
+)
+
+type Verifier struct {
+	key    any
+	config Config
+}
+
+func New(config Config) (*Signer, *Verifier, error) {
+	algorithm := strings.ToUpper(strings.TrimSpace(config.Algorithm))
+	if algorithm == "" {
+		algorithm = "RS256"
+	}
+	method, err := resolveSigningMethod(algorithm)
+	if err != nil {
+		return nil, nil, err
+	}
+	publicKey, privateKey, err := resolveKeys(config, algorithm)
+	if err != nil {
+		return nil, nil, err
+	}
+	config.Algorithm = algorithm
+	config.PrivateKey = normalizeMultiline(config.PrivateKey)
+	config.PublicKey = normalizeMultiline(config.PublicKey)
+	return &Signer{key: privateKey, method: method}, &Verifier{key: publicKey, config: config}, nil
+}
+
+func NewVerifier(config Config) (*Verifier, error) {
+	_, verifier, err := New(config)
+	return verifier, err
+}
+
+func (v *Verifier) Verify(raw string) (Claims, error) {
+	if v == nil || v.key == nil {
+		return Claims{}, ErrVerificationKeyMissing
+	}
+	claims := Claims{}
+	options := []jwt.ParserOption{jwt.WithIssuer(v.config.Issuer)}
+	if v.config.Audience != "" && len(v.config.AllowedAudiences) == 0 {
+		options = append(options, jwt.WithAudience(v.config.Audience))
+	}
+	token, err := jwt.ParseWithClaims(raw, &claims, func(token *jwt.Token) (any, error) {
+		if token.Method.Alg() != v.config.Algorithm {
+			return nil, fmt.Errorf("%w: %s", ErrUnexpectedAlgorithm, token.Header["alg"])
+		}
+		return v.key, nil
+	}, options...)
+	if err != nil {
+		return Claims{}, err
+	}
+	if !token.Valid {
+		return Claims{}, ErrInvalidToken
+	}
+	if claims.Subject == "" {
+		return Claims{}, ErrMissingSubject
+	}
+	if claims.Issuer == "" {
+		return Claims{}, ErrMissingIssuer
+	}
+	if len(claims.Audience) == 0 {
+		return Claims{}, ErrMissingAudience
+	}
+	if len(v.config.AllowedAudiences) > 0 && !matchAudience(claims.Audience, v.config.AllowedAudiences) {
+		return Claims{}, ErrAudienceNotAllowed
+	}
+	return claims, nil
+}
+
+func matchAudience(actual, allowed []string) bool {
+	for _, expected := range allowed {
+		for _, audience := range actual {
+			if audience == expected {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func parsePublicKey(publicKey string) (any, error) {
+	if strings.TrimSpace(publicKey) == "" {
+		return nil, errors.New("missing JWT public key configuration")
+	}
+	block, _ := pem.Decode([]byte(publicKey))
+	if block == nil {
+		return nil, errors.New("invalid JWT public key format")
+	}
+	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	switch key := parsed.(type) {
+	case *rsa.PublicKey, *ecdsa.PublicKey:
+		return key, nil
+	default:
+		return nil, errors.New("unsupported JWT public key type")
+	}
+}
+
+func parsePrivateKey(privateKey string) (any, error) {
+	if strings.TrimSpace(privateKey) == "" {
+		return nil, errors.New("missing JWT private key configuration")
+	}
+	block, _ := pem.Decode([]byte(privateKey))
+	if block == nil {
+		return nil, errors.New("invalid JWT private key format: not PEM encoded")
+	}
+	if key, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
+		return key, nil
+	}
+	if key, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
+		return key, nil
+	}
+	if key, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
+		switch key := key.(type) {
+		case *rsa.PrivateKey, *ecdsa.PrivateKey:
+			return key, nil
+		default:
+			return nil, errors.New("unsupported PKCS#8 private key type")
+		}
+	}
+	return nil, errors.New("failed to parse private key")
+}
+
+func generateEphemeralRSAKey() (*rsa.PrivateKey, *rsa.PublicKey, error) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return nil, nil, err
+	}
+	return privateKey, &privateKey.PublicKey, nil
+}
