@@ -1,3 +1,4 @@
+// Package cache provides TTL and bounded expirable LRU loaders deduplicated via singleflight.
 package cache
 
 import (

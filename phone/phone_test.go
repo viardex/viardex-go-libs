@@ -1,8 +1,8 @@
-package strutil
+package phone
 
 import "testing"
 
-func TestFormatE164Phone(t *testing.T) {
+func TestFormatE164(t *testing.T) {
 	cases := []struct {
 		dialCode string
 		rawPhone string
@@ -19,9 +19,9 @@ func TestFormatE164Phone(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		got := FormatE164Phone(tc.dialCode, tc.rawPhone)
+		got := FormatE164(tc.dialCode, tc.rawPhone)
 		if got != tc.want {
-			t.Errorf("FormatE164Phone(%q, %q) = %q, want %q", tc.dialCode, tc.rawPhone, got, tc.want)
+			t.Errorf("FormatE164(%q, %q) = %q, want %q", tc.dialCode, tc.rawPhone, got, tc.want)
 		}
 	}
 }

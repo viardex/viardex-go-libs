@@ -1,3 +1,4 @@
+// Package response renders consistent JSON success, error, and paginated Echo API responses.
 package response
 
 import (
@@ -6,30 +7,30 @@ import (
 	"github.com/viardex/viardex-go-libs/pagination"
 )
 
-type ApiResponse[T any] struct {
+type APIResponse[T any] struct {
 	Success bool   `json:"success"`
 	Message string `json:"message,omitempty"`
 	Data    T      `json:"data"`
 }
 
-type ApiErrorDetail struct {
+type APIErrorDetail struct {
 	Code    string `json:"code,omitempty"`
 	Message string `json:"message"`
 }
 
-type ApiErrorResponse struct {
+type APIErrorResponse struct {
 	Success bool           `json:"success"`
-	Error   ApiErrorDetail `json:"error"`
+	Error   APIErrorDetail `json:"error"`
 }
 
 type PaginatedData[T any] struct {
-	Items []T                       `json:"items"`
-	Data  []T                       `json:"data"`
-	Meta  pagination.PaginationMeta `json:"meta"`
+	Items []T             `json:"items"`
+	Data  []T             `json:"data"`
+	Meta  pagination.Meta `json:"meta"`
 }
 
 func Success[T any](c *echo.Context, status int, message string, data T) error {
-	return c.JSON(status, ApiResponse[T]{
+	return c.JSON(status, APIResponse[T]{
 		Success: true,
 		Message: message,
 		Data:    data,
@@ -37,20 +38,20 @@ func Success[T any](c *echo.Context, status int, message string, data T) error {
 }
 
 func Error(c *echo.Context, status int, code, message string) error {
-	return c.JSON(status, ApiErrorResponse{
+	return c.JSON(status, APIErrorResponse{
 		Success: false,
-		Error: ApiErrorDetail{
+		Error: APIErrorDetail{
 			Code:    code,
 			Message: message,
 		},
 	})
 }
 
-func Paginated[T any](message string, items []T, meta pagination.PaginationMeta) ApiResponse[PaginatedData[T]] {
+func Paginated[T any](message string, items []T, meta pagination.Meta) APIResponse[PaginatedData[T]] {
 	if items == nil {
 		items = []T{}
 	}
-	return ApiResponse[PaginatedData[T]]{
+	return APIResponse[PaginatedData[T]]{
 		Success: true,
 		Message: message,
 		Data:    PaginatedData[T]{Items: items, Data: items, Meta: meta},

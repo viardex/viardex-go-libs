@@ -1,3 +1,4 @@
+// Package registry provides a thread-safe generic registry for named drivers and providers.
 package registry
 
 import (

@@ -1,3 +1,4 @@
+// Package resilience provides exponential backoff, retry loops, and circuit breaker wrappers.
 package resilience
 
 import (

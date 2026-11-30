@@ -1,3 +1,4 @@
+// Package idgen generates monotonic ULIDs, UUIDv7 identifiers, and prefixed domain references.
 package idgen
 
 import (

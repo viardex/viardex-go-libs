@@ -1,4 +1,5 @@
-package strutil
+// Package country provides ISO-3166 alpha-2 and region code display-name lookup and normalization.
+package country
 
 import "strings"
 
@@ -266,9 +267,9 @@ var isoCountryNames = map[string]string{
 	"ZW":     "Zimbabwe",
 }
 
-// ResolveCountryName returns the English display name for an ISO-3166 alpha-2
+// ResolveName returns the English display name for an ISO-3166 alpha-2
 // or special region code (such as GLOBAL or EU), falling back to the uppercased code.
-func ResolveCountryName(code string) string {
+func ResolveName(code string) string {
 	upper := strings.ToUpper(strings.TrimSpace(code))
 	if name, ok := isoCountryNames[upper]; ok {
 		return name
@@ -276,12 +277,12 @@ func ResolveCountryName(code string) string {
 	return upper
 }
 
-// NormalizeCountryName expands empty or code-only country names (such as "FI")
+// NormalizeName expands empty or code-only country names (such as "FI")
 // into their full display names while preserving explicit custom labels.
-func NormalizeCountryName(code, existingName string) string {
+func NormalizeName(code, existingName string) string {
 	trimmed := strings.TrimSpace(existingName)
 	if trimmed == "" || strings.EqualFold(trimmed, strings.TrimSpace(code)) {
-		return ResolveCountryName(code)
+		return ResolveName(code)
 	}
 	return trimmed
 }

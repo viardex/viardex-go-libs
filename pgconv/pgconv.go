@@ -1,3 +1,4 @@
+// Package pgconv converts between pgx/pgtype database values and native Go or shopspring/decimal types.
 package pgconv
 
 import (

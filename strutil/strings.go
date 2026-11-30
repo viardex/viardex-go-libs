@@ -1,3 +1,4 @@
+// Package strutil provides small, domain-agnostic string helpers.
 package strutil
 
 import (

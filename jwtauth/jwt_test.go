@@ -1,4 +1,4 @@
-package jwt_test
+package jwtauth_test
 
 import (
 	"testing"
@@ -6,22 +6,22 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	tokenjwt "github.com/viardex/viardex-go-libs/jwt"
+	"github.com/viardex/viardex-go-libs/jwtauth"
 )
 
 func TestSignerAndVerifier_SignAndParseHMAC(t *testing.T) {
 	secret := "super-secret-key-for-fintech-app"
-	config := tokenjwt.Config{Algorithm: "HS256", Issuer: "viardex-test", Audience: "test-app", PrivateKey: secret}
-	signer, err := tokenjwt.NewSigner(config)
+	config := jwtauth.Config{Algorithm: "HS256", Issuer: "viardex-test", Audience: "test-app", PrivateKey: secret}
+	signer, err := jwtauth.NewSigner(config)
 	require.NoError(t, err)
 
 	config.PublicKey = secret
-	verifier, err := tokenjwt.NewVerifier(config)
+	verifier, err := jwtauth.NewVerifier(config)
 	require.NoError(t, err)
 
 	now := time.Now()
-	claims := tokenjwt.NewClaims("user-12345", "viardex-test", "test-app", "token-id", now, now, now.Add(time.Hour))
-	claims = tokenjwt.Claims{
+	claims := jwtauth.NewClaims("user-12345", "viardex-test", "test-app", "token-id", now, now, now.Add(time.Hour))
+	claims = jwtauth.Claims{
 		RegisteredClaims: claims.RegisteredClaims,
 		Email:            "user@viardex.com",
 		Role:             "customer",
@@ -37,6 +37,6 @@ func TestSignerAndVerifier_SignAndParseHMAC(t *testing.T) {
 }
 
 func TestNewRejectsMissingHMACKey(t *testing.T) {
-	_, _, err := tokenjwt.New(tokenjwt.Config{Algorithm: "HS256"})
-	require.ErrorIs(t, err, tokenjwt.ErrSigningKeyMissing)
+	_, _, err := jwtauth.New(jwtauth.Config{Algorithm: "HS256"})
+	require.ErrorIs(t, err, jwtauth.ErrSigningKeyMissing)
 }

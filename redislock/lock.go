@@ -1,4 +1,5 @@
-package cache
+// Package redislock implements Redis-backed distributed leases with owner-verified extend and release.
+package redislock
 
 import (
 	"context"
@@ -12,41 +13,41 @@ import (
 )
 
 // ErrLockNotAcquired indicates an exclusive distributed lock could not be acquired.
-var ErrLockNotAcquired = errors.New("cache: lock not acquired")
+var ErrLockNotAcquired = errors.New("redislock: lock not acquired")
 
 const (
 	releaseLockLua = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end`
 	extendLockLua  = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("pexpire", KEYS[1], ARGV[2]) else return 0 end`
 )
 
-// RedisLockClient captures the minimal Redis primitives required for owner-safe locks.
-type RedisLockClient interface {
+// Client captures the minimal Redis primitives required for owner-safe locks.
+type Client interface {
 	SetNX(ctx context.Context, key string, value interface{}, expiration time.Duration) *redis.BoolCmd
 	Eval(ctx context.Context, script string, keys []string, args ...any) *redis.Cmd
 }
 
-// RedisLocker constructs namespaced owner-verified distributed locks backed by Redis.
-type RedisLocker struct {
-	client RedisLockClient
+// Locker constructs namespaced owner-verified distributed locks backed by Redis.
+type Locker struct {
+	client Client
 	prefix string
 }
 
-// NewRedisLocker returns a RedisLocker whose keys are namespaced under prefix.
-func NewRedisLocker(client RedisLockClient, prefix string) *RedisLocker {
+// New returns a Locker whose keys are namespaced under prefix.
+func New(client Client, prefix string) *Locker {
 	cleanPrefix := strings.TrimRight(strings.TrimSpace(prefix), ":")
 	if cleanPrefix == "" {
 		cleanPrefix = "viardex:lock"
 	}
-	return &RedisLocker{client: client, prefix: cleanPrefix}
+	return &Locker{client: client, prefix: cleanPrefix}
 }
 
-// NewLock instantiates an unacquired DistributedLock handle for key and ttl.
-func (l *RedisLocker) NewLock(key string, ttl time.Duration) *DistributedLock {
+// NewLock instantiates an unacquired Lock handle for key and ttl.
+func (l *Locker) NewLock(key string, ttl time.Duration) *Lock {
 	if ttl <= 0 {
 		ttl = 30 * time.Second
 	}
 	fullKey := l.prefix + ":" + strings.TrimSpace(key)
-	return &DistributedLock{
+	return &Lock{
 		client: l.client,
 		key:    fullKey,
 		token:  generateLockToken(),
@@ -55,7 +56,7 @@ func (l *RedisLocker) NewLock(key string, ttl time.Duration) *DistributedLock {
 }
 
 // WithLock tries to acquire key for ttl, runs fn if acquired, and releases with a bounded context.
-func (l *RedisLocker) WithLock(ctx context.Context, key string, ttl time.Duration, fn func(context.Context) error) (bool, error) {
+func (l *Locker) WithLock(ctx context.Context, key string, ttl time.Duration, fn func(context.Context) error) (bool, error) {
 	if l == nil || l.client == nil {
 		if fn == nil {
 			return false, nil
@@ -74,22 +75,22 @@ func (l *RedisLocker) WithLock(ctx context.Context, key string, ttl time.Duratio
 	return true, fn(ctx)
 }
 
-// DistributedLock represents an exclusive Redis lease owned by a unique random token.
-type DistributedLock struct {
-	client RedisLockClient
+// Lock represents an exclusive Redis lease owned by a unique random token.
+type Lock struct {
+	client Client
 	key    string
 	token  string
 	ttl    time.Duration
 }
 
 // Key returns the namespaced Redis key backing this lock.
-func (d *DistributedLock) Key() string { return d.key }
+func (d *Lock) Key() string { return d.key }
 
 // Token returns the unique owner token used to guard extend/release operations.
-func (d *DistributedLock) Token() string { return d.token }
+func (d *Lock) Token() string { return d.token }
 
 // TryAcquire attempts a non-blocking atomic acquisition via Redis SET NX PX.
-func (d *DistributedLock) TryAcquire(ctx context.Context) (bool, error) {
+func (d *Lock) TryAcquire(ctx context.Context) (bool, error) {
 	if d == nil || d.client == nil {
 		return false, nil
 	}
@@ -97,7 +98,7 @@ func (d *DistributedLock) TryAcquire(ctx context.Context) (bool, error) {
 }
 
 // AcquireWithWait polls TryAcquire every retryInterval until acquired, maxWait elapses, or ctx cancels.
-func (d *DistributedLock) AcquireWithWait(ctx context.Context, maxWait, retryInterval time.Duration) (bool, error) {
+func (d *Lock) AcquireWithWait(ctx context.Context, maxWait, retryInterval time.Duration) (bool, error) {
 	if maxWait <= 0 {
 		return d.TryAcquire(ctx)
 	}
@@ -129,7 +130,7 @@ func (d *DistributedLock) AcquireWithWait(ctx context.Context, maxWait, retryInt
 }
 
 // Extend refreshes the lock TTL only if this handle still owns the key.
-func (d *DistributedLock) Extend(ctx context.Context, ttl time.Duration) (bool, error) {
+func (d *Lock) Extend(ctx context.Context, ttl time.Duration) (bool, error) {
 	if d == nil || d.client == nil {
 		return false, nil
 	}
@@ -144,7 +145,7 @@ func (d *DistributedLock) Extend(ctx context.Context, ttl time.Duration) (bool, 
 }
 
 // Release deletes the lock key only if its stored value matches this handle's owner token.
-func (d *DistributedLock) Release(ctx context.Context) (bool, error) {
+func (d *Lock) Release(ctx context.Context) (bool, error) {
 	if d == nil || d.client == nil {
 		return false, nil
 	}
@@ -155,7 +156,7 @@ func (d *DistributedLock) Release(ctx context.Context) (bool, error) {
 	return res == 1, nil
 }
 
-func releaseLockBestEffort(lock *DistributedLock) {
+func releaseLockBestEffort(lock *Lock) {
 	if lock == nil {
 		return
 	}

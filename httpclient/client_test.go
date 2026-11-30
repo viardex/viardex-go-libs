@@ -1,4 +1,4 @@
-package client_test
+package httpclient_test
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/viardex/viardex-go-libs/client"
+	"github.com/viardex/viardex-go-libs/httpclient"
 )
 
 func TestClient_PostAndGetJSON(t *testing.T) {
@@ -26,7 +26,7 @@ func TestClient_PostAndGetJSON(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	client := client.New(client.Config{
+	client := httpclient.New(httpclient.Config{
 		Timeout:       2 * time.Second,
 		MaxRetries:    1,
 		RetryWaitTime: 50 * time.Millisecond,
@@ -70,7 +70,7 @@ func TestClient_DoesNotRetryMutatingRequests(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	client := client.New(client.Config{
+	client := httpclient.New(httpclient.Config{
 		Timeout:       2 * time.Second,
 		MaxRetries:    2,
 		RetryWaitTime: 5 * time.Millisecond,
@@ -107,7 +107,7 @@ func TestClient_RetriesGetWithFullJitterBackoff(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	client := client.New(client.Config{
+	client := httpclient.New(httpclient.Config{
 		Timeout:       2 * time.Second,
 		MaxRetries:    1,
 		RetryWaitTime: time.Millisecond,

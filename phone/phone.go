@@ -1,4 +1,5 @@
-package strutil
+// Package phone normalizes phone numbers into E.164 international format.
+package phone
 
 import (
 	"strings"
@@ -16,9 +17,9 @@ func onlyDigits(s string) string {
 	return b.String()
 }
 
-// FormatE164Phone normalizes a local or international phone string into E.164 format (e.g. "+2348130690998")
+// FormatE164 normalizes a local or international phone string into E.164 format (e.g. "+2348130690998")
 // using dialCode when rawPhone does not already carry a "+" country prefix.
-func FormatE164Phone(dialCode, rawPhone string) string {
+func FormatE164(dialCode, rawPhone string) string {
 	trimmed := strings.TrimSpace(rawPhone)
 	if trimmed == "" {
 		return ""

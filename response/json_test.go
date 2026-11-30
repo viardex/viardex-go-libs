@@ -23,7 +23,7 @@ func TestSuccess_Echo(t *testing.T) {
 
 	assert.Equal(t, http.StatusCreated, rec.Code)
 
-	var body response.ApiResponse[int]
+	var body response.APIResponse[int]
 	err = json.Unmarshal(rec.Body.Bytes(), &body)
 	require.NoError(t, err)
 
@@ -62,7 +62,7 @@ func TestError_Echo(t *testing.T) {
 
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
 
-	var body response.ApiErrorResponse
+	var body response.APIErrorResponse
 	err = json.Unmarshal(rec.Body.Bytes(), &body)
 	require.NoError(t, err)
 

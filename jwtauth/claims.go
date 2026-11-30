@@ -1,4 +1,5 @@
-package jwt
+// Package jwtauth implements JWT claims, signing, and verification for RSA, ECDSA, and HMAC keys.
+package jwtauth
 
 import (
 	"time"

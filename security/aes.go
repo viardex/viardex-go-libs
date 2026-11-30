@@ -1,3 +1,4 @@
+// Package security provides AES-GCM encryption, Argon2/bcrypt password hashing, HMAC helpers, and recovery codes.
 package security
 
 import (

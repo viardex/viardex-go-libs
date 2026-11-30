@@ -1,4 +1,4 @@
-package cache
+package redislock
 
 import (
 	"context"
@@ -14,16 +14,16 @@ type memoryRedisEntry struct {
 	expiresAt time.Time
 }
 
-type stubRedisLockClient struct {
+type stubClient struct {
 	mu   sync.Mutex
 	data map[string]memoryRedisEntry
 }
 
-func newStubRedisLockClient() *stubRedisLockClient {
-	return &stubRedisLockClient{data: make(map[string]memoryRedisEntry)}
+func newStubClient() *stubClient {
+	return &stubClient{data: make(map[string]memoryRedisEntry)}
 }
 
-func (s *stubRedisLockClient) SetNX(ctx context.Context, key string, value interface{}, expiration time.Duration) *redis.BoolCmd {
+func (s *stubClient) SetNX(ctx context.Context, key string, value interface{}, expiration time.Duration) *redis.BoolCmd {
 	cmd := redis.NewBoolCmd(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -38,7 +38,7 @@ func (s *stubRedisLockClient) SetNX(ctx context.Context, key string, value inter
 	return cmd
 }
 
-func (s *stubRedisLockClient) Eval(ctx context.Context, script string, keys []string, args ...interface{}) *redis.Cmd {
+func (s *stubClient) Eval(ctx context.Context, script string, keys []string, args ...interface{}) *redis.Cmd {
 	cmd := redis.NewCmd(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -65,11 +65,11 @@ func (s *stubRedisLockClient) Eval(ctx context.Context, script string, keys []st
 	return cmd
 }
 
-func TestRedisLocker_AcquireReleaseExtendAndContention(t *testing.T) {
+func TestLocker_AcquireReleaseExtendAndContention(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	client := newStubRedisLockClient()
-	locker := NewRedisLocker(client, "viardex:test")
+	client := newStubClient()
+	locker := New(client, "viardex:test")
 
 	l1 := locker.NewLock("bank-sync", 200*time.Millisecond)
 	l2 := locker.NewLock("bank-sync", 200*time.Millisecond)
@@ -97,10 +97,10 @@ func TestRedisLocker_AcquireReleaseExtendAndContention(t *testing.T) {
 	}
 }
 
-func TestRedisLocker_AcquireWithWaitAndWithLock(t *testing.T) {
+func TestLocker_AcquireWithWaitAndWithLock(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	locker := NewRedisLocker(newStubRedisLockClient(), "")
+	locker := New(newStubClient(), "")
 
 	ran := false
 	acquired, err := locker.WithLock(ctx, "job-1", time.Second, func(context.Context) error {

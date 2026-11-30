@@ -1,3 +1,4 @@
+// Package apperr defines structured HTTP/application error types and constructors.
 package apperr
 
 import (

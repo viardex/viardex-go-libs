@@ -1,3 +1,4 @@
+// Package jsonrpc provides a lightweight JSON-RPC 2.0 HTTP client.
 package jsonrpc
 
 import (

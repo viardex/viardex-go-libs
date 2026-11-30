@@ -1,3 +1,4 @@
+// Package logger configures structured slog logging with OpenTelemetry trace/span correlation.
 package logger
 
 import (

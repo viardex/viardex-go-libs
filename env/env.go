@@ -1,3 +1,4 @@
+// Package env loads typed configuration structs from environment variables and .env files.
 package env
 
 import (

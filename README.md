@@ -5,28 +5,31 @@ Shared, domain-agnostic Go utility packages used across Viardex backend services
 ## Packages
 
 - `apperr` — Structured HTTP/application error types and constructors
-- `cache` — Bounded expirable LRU + TTL singleflight loaders (`KeyedTTLLoader`, `TTLLoader`) and distributed locks
-- `client` — Resilient HTTP client with retry and circuit breaker support
+- `cache` — Bounded expirable LRU + TTL singleflight loaders (`KeyedTTLLoader`, `TTLLoader`)
+- `country` — ISO-3166 alpha-2 and special region code display-name lookup and normalization
 - `csvexport` — CSV rendering with spreadsheet formula-injection neutralization
 - `env` — Typed environment variable loading and `.env` parsing helpers
+- `httpclient` — Resilient HTTP client with retry, circuit breaker, and OpenTelemetry tracing
 - `idgen` — ULID, UUID, and prefixed reference generators
 - `jsonrpc` — Lightweight JSON-RPC 2.0 client helpers
-- `jwt` — JWT claims, signing, verification, and error definitions
+- `jwtauth` — JWT claims, signing, verification, and error definitions
 - `logger` — Structured `slog` initialization with OpenTelemetry trace/span correlation
-- `pagination` — Cursor and page/limit pagination helpers
+- `pagination` — Cursor, offset, and page/limit pagination helpers (`Params`, `Meta`, `Result`)
 - `pgconv` — `pgx/pgtype` <-> Go primitive, UUID, numeric, and `shopspring/decimal` conversions
+- `phone` — E.164 phone number normalization and dial-code formatting
+- `redislock` — Redis-backed distributed mutexes with owner-verified extend and release
 - `registry` — Thread-safe typed provider registry
 - `resilience` — Exponential backoff, retry loops, and circuit breaker wrappers
-- `response` — Standard Echo JSON response envelope helpers
+- `response` — Standard Echo JSON response envelope helpers (`APIResponse`, `APIErrorResponse`)
 - `security` — AES encryption, Argon2/bcrypt hashing, HMAC verification, and recovery codes
-- `strutil` — String, country normalization, phone formatting, and status mapping utilities
+- `strutil` — Generic string fallback, rune-safe truncation, and digit checks
 
 ## Usage
 
 Install in a service repository:
 
 ```bash
-go get github.com/viardex/viardex-go-libs@v0.1.0
+go get github.com/viardex/viardex-go-libs@v0.2.0
 ```
 
 Because this repository is public, `go mod download` resolves directly through `proxy.golang.org` with no extra `Dockerfile`, `GOPRIVATE`, or token setup required.

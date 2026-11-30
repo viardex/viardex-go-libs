@@ -1,4 +1,5 @@
-package client
+// Package httpclient provides a resilient HTTP JSON client with retries, circuit breaking, and OpenTelemetry tracing.
+package httpclient
 
 import (
 	"context"
