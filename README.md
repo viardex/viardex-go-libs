@@ -23,21 +23,13 @@ Shared, domain-agnostic Go utility packages used across Viardex backend services
 
 ## Usage
 
-Because this repository is private under `github.com/viardex/*`, configure `GOPRIVATE` locally:
-
-```bash
-go env -w GOPRIVATE=github.com/viardex/*
-```
-
 Install in a service repository:
 
 ```bash
 go get github.com/viardex/viardex-go-libs@v0.1.0
 ```
 
-## Docker / Railway Builds
-
-Pass a read-only GitHub token (`GITHUB_TOKEN` with `Contents: Read` permission on `viardex/viardex-go-libs`) as a build argument / Railway variable, and configure `GOPRIVATE=github.com/viardex/*` with temporary `git config` rewrite during `go mod download`.
+Because this repository is public, `go mod download` resolves directly through `proxy.golang.org` with no extra `Dockerfile`, `GOPRIVATE`, or token setup required.
 
 ## Developing Alongside Services
 
