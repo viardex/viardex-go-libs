@@ -17,14 +17,12 @@ type Claims struct {
 
 func NewClaims(subject, issuer, audience, id string, issuedAt, notBefore, expiresAt time.Time) Claims {
 	return Claims{
-		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   subject,
-			Issuer:    issuer,
-			Audience:  jwt.ClaimStrings{audience},
-			ID:        id,
-			IssuedAt:  jwt.NewNumericDate(issuedAt),
-			NotBefore: jwt.NewNumericDate(notBefore),
-			ExpiresAt: jwt.NewNumericDate(expiresAt),
-		},
+		Subject:   subject,
+		Issuer:    issuer,
+		Audience:  jwt.ClaimStrings{audience},
+		ID:        id,
+		IssuedAt:  jwt.NewNumericDate(issuedAt),
+		NotBefore: jwt.NewNumericDate(notBefore),
+		ExpiresAt: jwt.NewNumericDate(expiresAt),
 	}
 }
