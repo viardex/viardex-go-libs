@@ -1,6 +1,6 @@
 # viardex-go-libs
 
-Shared, domain-agnostic Go utility packages used across Viardex backend services (`viardex-core`, `viardex-aml`, etc.).
+Shared, domain-agnostic Go utility packages used across Viardex backend services (`viardex-api`, `viardex-aml`, etc.).
 
 ## Packages
 
@@ -36,4 +36,4 @@ Because this repository is public, `go mod download` resolves directly through `
 
 ## Developing Alongside Services
 
-When iterating on `viardex-go-libs` and `viardex-core` (or `viardex-aml`) side-by-side locally, use a temporary Go workspace (`go work init ./viardex-core ./viardex-go-libs`, untracked in git) instead of committing local `replace` directives to `go.mod`.
+When iterating on `viardex-go-libs` and `viardex-api` (or `viardex-aml`) side-by-side locally, use a temporary Go workspace (`go work init ./viardex-api ./viardex-go-libs`, untracked in git) instead of committing local `replace` directives to `go.mod`.

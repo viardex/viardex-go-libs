@@ -38,7 +38,7 @@ func DefaultConfig() Config {
 		RetryWaitTime: 200 * time.Millisecond,
 		RetryWaitMax:  5 * time.Second,
 		Headers: map[string]string{
-			"User-Agent": "Viardex-Core/1.0",
+			"User-Agent": "Viardex-API/1.0",
 		},
 	}
 }
@@ -180,7 +180,7 @@ func startHTTPClientSpan(ctx context.Context, method, rawURL string) (context.Co
 	if parsed, err := url.Parse(rawURL); err == nil && parsed.Host != "" {
 		host = parsed.Host
 	}
-	return otel.Tracer("viardex-core/http-client").Start(ctx, "http.client "+method+" "+host,
+	return otel.Tracer("viardex-api/http-client").Start(ctx, "http.client "+method+" "+host,
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(
 			attribute.String("http.request.method", method),
