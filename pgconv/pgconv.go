@@ -4,6 +4,7 @@ package pgconv
 import (
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"strings"
 	"time"
@@ -81,7 +82,7 @@ func PGToUUID(u pgtype.UUID) string {
 }
 
 func NumericToString(n pgtype.Numeric) string {
-	if !n.Valid || n.Int == nil {
+	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
 		return "0.00"
 	}
 	f := new(big.Float).SetInt(n.Int)
@@ -125,10 +126,27 @@ func SubBalance(current pgtype.Numeric, amount decimal.Decimal) pgtype.Numeric {
 }
 
 func FloatToNumeric(f float64) pgtype.Numeric {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return pgtype.Numeric{Valid: false}
+	}
+	if f == 0 {
+		f = 0
+	}
 	d := decimal.NewFromFloat(f).Round(2)
 	n := pgtype.Numeric{Valid: true}
 	_ = n.Scan(d.StringFixed(2))
 	return n
+}
+
+// FloatToNonNegativeNumeric converts a finite non-negative float64 to a 2dp pgtype.Numeric.
+func FloatToNonNegativeNumeric(f float64) (pgtype.Numeric, error) {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return pgtype.Numeric{}, errors.New("amount must be a finite number")
+	}
+	if f < 0 {
+		return pgtype.Numeric{}, errors.New("amount cannot be negative")
+	}
+	return FloatToNumeric(f), nil
 }
 
 func NumericToFloat(n pgtype.Numeric) float64 {

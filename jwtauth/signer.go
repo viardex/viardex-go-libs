@@ -98,12 +98,47 @@ func resolveKeys(config Config, algorithm string) (publicKey, privateKey any, er
 		}
 	}
 	if privateKey == nil && publicKey == nil {
-		privateKey, publicKey, err = generateEphemeralRSAKey()
+		if strings.HasPrefix(algorithm, "ES") {
+			privateKey, publicKey, err = generateEphemeralECDSAKey(algorithm)
+		} else {
+			privateKey, publicKey, err = generateEphemeralRSAKey()
+		}
 		if err != nil {
 			return nil, nil, fmt.Errorf("generate ephemeral JWT key: %w", err)
 		}
 	}
+	if err := validateKeyForAlgorithm(algorithm, privateKey, publicKey); err != nil {
+		return nil, nil, err
+	}
 	return publicKey, privateKey, nil
+}
+
+func validateKeyForAlgorithm(algorithm string, privateKey, publicKey any) error {
+	switch {
+	case strings.HasPrefix(algorithm, "RS"):
+		if privateKey != nil {
+			if _, ok := privateKey.(*rsa.PrivateKey); !ok {
+				return fmt.Errorf("%w: RSA private key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+		}
+		if publicKey != nil {
+			if _, ok := publicKey.(*rsa.PublicKey); !ok {
+				return fmt.Errorf("%w: RSA public key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+		}
+	case strings.HasPrefix(algorithm, "ES"):
+		if privateKey != nil {
+			if _, ok := privateKey.(*ecdsa.PrivateKey); !ok {
+				return fmt.Errorf("%w: ECDSA private key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+		}
+		if publicKey != nil {
+			if _, ok := publicKey.(*ecdsa.PublicKey); !ok {
+				return fmt.Errorf("%w: ECDSA public key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+		}
+	}
+	return nil
 }
 
 func publicKeysMatch(first, second any) bool {

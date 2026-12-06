@@ -2,6 +2,7 @@ package jwtauth
 
 import (
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -46,9 +47,15 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 	if v == nil || v.key == nil {
 		return Claims{}, ErrVerificationKeyMissing
 	}
+	if strings.TrimSpace(v.config.Issuer) == "" {
+		return Claims{}, ErrMissingIssuer
+	}
+	if strings.TrimSpace(v.config.Audience) == "" && len(v.config.AllowedAudiences) == 0 {
+		return Claims{}, ErrMissingAudience
+	}
 	claims := Claims{}
 	options := []jwt.ParserOption{jwt.WithIssuer(v.config.Issuer)}
-	if v.config.Audience != "" && len(v.config.AllowedAudiences) == 0 {
+	if len(v.config.AllowedAudiences) == 0 {
 		options = append(options, jwt.WithAudience(v.config.Audience))
 	}
 	token, err := jwt.ParseWithClaims(raw, &claims, func(token *jwt.Token) (any, error) {
@@ -136,6 +143,25 @@ func parsePrivateKey(privateKey string) (any, error) {
 
 func generateEphemeralRSAKey() (*rsa.PrivateKey, *rsa.PublicKey, error) {
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return nil, nil, err
+	}
+	return privateKey, &privateKey.PublicKey, nil
+}
+
+func generateEphemeralECDSAKey(algorithm string) (*ecdsa.PrivateKey, *ecdsa.PublicKey, error) {
+	var curve elliptic.Curve
+	switch strings.ToUpper(algorithm) {
+	case "ES256":
+		curve = elliptic.P256()
+	case "ES384":
+		curve = elliptic.P384()
+	case "ES512":
+		curve = elliptic.P521()
+	default:
+		return nil, nil, fmt.Errorf("%w: %s", ErrUnsupportedAlgorithm, algorithm)
+	}
+	privateKey, err := ecdsa.GenerateKey(curve, rand.Reader)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -48,38 +48,45 @@ func Encrypt(plaintext, passphrase string) (string, error) {
 	return version1Prefix + base64.StdEncoding.EncodeToString(ciphertext), nil
 }
 
-// Decrypt decrypts ciphertext, supporting both v1: (AES-256-GCM) and legacy Salted__ (AES-256-CBC).
+// Decrypt decrypts authenticated v1: (AES-256-GCM) ciphertext.
 func Decrypt(encrypted, passphrase string) (string, error) {
-	if strings.HasPrefix(encrypted, version1Prefix) {
-		raw := strings.TrimPrefix(encrypted, version1Prefix)
-		data, err := base64.StdEncoding.DecodeString(raw)
-		if err != nil {
-			return "", fmt.Errorf("base64 decode: %w", err)
-		}
-		if len(data) < gcmNonceSize {
-			return "", ErrInvalidCiphertext
-		}
-
-		key := deriveKey(passphrase)
-		block, err := aes.NewCipher(key)
-		if err != nil {
-			return "", fmt.Errorf("create cipher: %w", err)
-		}
-
-		gcm, err := cipher.NewGCM(block)
-		if err != nil {
-			return "", fmt.Errorf("create gcm: %w", err)
-		}
-
-		nonce := data[:gcmNonceSize]
-		ciphertext := data[gcmNonceSize:]
-		plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
-		if err != nil {
-			return "", fmt.Errorf("decrypt authenticated payload: %w", err)
-		}
-		return string(plaintext), nil
+	if !strings.HasPrefix(encrypted, version1Prefix) {
+		return "", ErrInvalidCiphertext
+	}
+	raw := strings.TrimPrefix(encrypted, version1Prefix)
+	data, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil {
+		return "", fmt.Errorf("base64 decode: %w", err)
+	}
+	if len(data) < gcmNonceSize {
+		return "", ErrInvalidCiphertext
 	}
 
+	key := deriveKey(passphrase)
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return "", fmt.Errorf("create cipher: %w", err)
+	}
+
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", fmt.Errorf("create gcm: %w", err)
+	}
+
+	nonce := data[:gcmNonceSize]
+	ciphertext := data[gcmNonceSize:]
+	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
+	if err != nil {
+		return "", fmt.Errorf("decrypt authenticated payload: %w", err)
+	}
+	return string(plaintext), nil
+}
+
+// DecryptWithLegacyFallback explicitly permits decrypting legacy CBC payloads for offline migration flows.
+func DecryptWithLegacyFallback(encrypted, passphrase string) (string, error) {
+	if strings.HasPrefix(encrypted, version1Prefix) {
+		return Decrypt(encrypted, passphrase)
+	}
 	return DecryptLegacyCBC(encrypted, passphrase)
 }
 
@@ -100,7 +107,7 @@ func DecryptWithFallback(encrypted, primaryPassphrase string, fallbackPassphrase
 }
 
 func RotateCiphertext(encrypted, oldPassphrase, newPassphrase string) (string, error) {
-	plaintext, err := Decrypt(encrypted, oldPassphrase)
+	plaintext, err := DecryptWithLegacyFallback(encrypted, oldPassphrase)
 	if err != nil {
 		return "", fmt.Errorf("decrypt ciphertext for rotation: %w", err)
 	}

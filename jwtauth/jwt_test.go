@@ -40,3 +40,37 @@ func TestNewRejectsMissingHMACKey(t *testing.T) {
 	_, _, err := jwtauth.New(jwtauth.Config{Algorithm: "HS256"})
 	require.ErrorIs(t, err, jwtauth.ErrSigningKeyMissing)
 }
+
+func TestSignerAndVerifier_ES256AndStrictIssuerAudience(t *testing.T) {
+	signer, verifier, err := jwtauth.New(jwtauth.Config{
+		Algorithm: "ES256",
+		Issuer:    "viardex-auth",
+		Audience:  "viardex-mobile",
+	})
+	require.NoError(t, err)
+
+	now := time.Now()
+	claims := jwtauth.NewClaims("user-es-1", "viardex-auth", "viardex-mobile", "jti-1", now, now, now.Add(time.Hour))
+	tok, err := signer.Sign(claims)
+	require.NoError(t, err)
+
+	parsed, err := verifier.Verify(tok)
+	require.NoError(t, err)
+	require.Equal(t, "user-es-1", parsed.Subject)
+
+	noIssVerifier, err := jwtauth.NewVerifier(jwtauth.Config{
+		Algorithm: "ES256",
+		Audience:  "viardex-mobile",
+	})
+	require.NoError(t, err)
+	_, err = noIssVerifier.Verify(tok)
+	require.ErrorIs(t, err, jwtauth.ErrMissingIssuer)
+
+	noAudVerifier, err := jwtauth.NewVerifier(jwtauth.Config{
+		Algorithm: "ES256",
+		Issuer:    "viardex-auth",
+	})
+	require.NoError(t, err)
+	_, err = noAudVerifier.Verify(tok)
+	require.ErrorIs(t, err, jwtauth.ErrMissingAudience)
+}

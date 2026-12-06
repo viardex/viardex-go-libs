@@ -2,6 +2,7 @@ package pgconv_test
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -191,5 +192,30 @@ func TestPGConv_PointersAndExtendedHelpers(t *testing.T) {
 	}
 	if pgconv.IsUniqueViolation(errors.New("other")) {
 		t.Fatalf("expected false for non-unique error")
+	}
+}
+
+func TestPGConv_NonFiniteAndNegativeGuards(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		if got := pgconv.FloatToNumeric(bad); got.Valid {
+			t.Fatalf("expected invalid numeric for %v, got %+v", bad, got)
+		}
+		if _, err := pgconv.FloatToNonNegativeNumeric(bad); err == nil {
+			t.Fatalf("expected error from FloatToNonNegativeNumeric for %v", bad)
+		}
+	}
+	if _, err := pgconv.FloatToNonNegativeNumeric(-0.01); err == nil {
+		t.Fatalf("expected error for negative amount")
+	}
+	negZero := math.Copysign(0, -1)
+	if got := pgconv.NumericToString(pgconv.FloatToNumeric(negZero)); got != "0.00" {
+		t.Fatalf("expected 0.00 for -0.0, got %s", got)
+	}
+	if got := pgconv.NumericToString(pgtype.Numeric{Valid: true, NaN: true}); got != "0.00" {
+		t.Fatalf("expected 0.00 for NaN numeric, got %s", got)
+	}
+	if got := pgconv.NumericToString(pgtype.Numeric{Valid: true, InfinityModifier: pgtype.Infinity}); got != "0.00" {
+		t.Fatalf("expected 0.00 for infinite numeric, got %s", got)
 	}
 }
