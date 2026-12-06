@@ -1,6 +1,11 @@
 package jwtauth_test
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"testing"
 	"time"
 
@@ -41,11 +46,27 @@ func TestNewRejectsMissingHMACKey(t *testing.T) {
 	require.ErrorIs(t, err, jwtauth.ErrSigningKeyMissing)
 }
 
+func generateECDSAPEM(t *testing.T, curve elliptic.Curve) (privPEM, pubPEM string) {
+	t.Helper()
+	priv, err := ecdsa.GenerateKey(curve, rand.Reader)
+	require.NoError(t, err)
+	privDER, err := x509.MarshalPKCS8PrivateKey(priv)
+	require.NoError(t, err)
+	pubDER, err := x509.MarshalPKIXPublicKey(&priv.PublicKey)
+	require.NoError(t, err)
+	privPEM = string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privDER}))
+	pubPEM = string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}))
+	return privPEM, pubPEM
+}
+
 func TestSignerAndVerifier_ES256AndStrictIssuerAudience(t *testing.T) {
+	privPEM, pubPEM := generateECDSAPEM(t, elliptic.P256())
 	signer, verifier, err := jwtauth.New(jwtauth.Config{
-		Algorithm: "ES256",
-		Issuer:    "viardex-auth",
-		Audience:  "viardex-mobile",
+		Algorithm:  "ES256",
+		Issuer:     "viardex-auth",
+		Audience:   "viardex-mobile",
+		PrivateKey: privPEM,
+		PublicKey:  pubPEM,
 	})
 	require.NoError(t, err)
 
@@ -58,9 +79,40 @@ func TestSignerAndVerifier_ES256AndStrictIssuerAudience(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "user-es-1", parsed.Subject)
 
+	wrongIssVerifier, err := jwtauth.NewVerifier(jwtauth.Config{
+		Algorithm: "ES256",
+		Issuer:    "other-issuer",
+		Audience:  "viardex-mobile",
+		PublicKey: pubPEM,
+	})
+	require.NoError(t, err)
+	_, err = wrongIssVerifier.Verify(tok)
+	require.Error(t, err)
+
+	wrongAudVerifier, err := jwtauth.NewVerifier(jwtauth.Config{
+		Algorithm: "ES256",
+		Issuer:    "viardex-auth",
+		Audience:  "other-aud",
+		PublicKey: pubPEM,
+	})
+	require.NoError(t, err)
+	_, err = wrongAudVerifier.Verify(tok)
+	require.Error(t, err)
+
+	blankAllowedAudVerifier, err := jwtauth.NewVerifier(jwtauth.Config{
+		Algorithm:        "ES256",
+		Issuer:           "viardex-auth",
+		AllowedAudiences: []string{"", "   "},
+		PublicKey:        pubPEM,
+	})
+	require.NoError(t, err)
+	_, err = blankAllowedAudVerifier.Verify(tok)
+	require.ErrorIs(t, err, jwtauth.ErrMissingAudience)
+
 	noIssVerifier, err := jwtauth.NewVerifier(jwtauth.Config{
 		Algorithm: "ES256",
 		Audience:  "viardex-mobile",
+		PublicKey: pubPEM,
 	})
 	require.NoError(t, err)
 	_, err = noIssVerifier.Verify(tok)
@@ -69,8 +121,17 @@ func TestSignerAndVerifier_ES256AndStrictIssuerAudience(t *testing.T) {
 	noAudVerifier, err := jwtauth.NewVerifier(jwtauth.Config{
 		Algorithm: "ES256",
 		Issuer:    "viardex-auth",
+		PublicKey: pubPEM,
 	})
 	require.NoError(t, err)
 	_, err = noAudVerifier.Verify(tok)
 	require.ErrorIs(t, err, jwtauth.ErrMissingAudience)
+
+	p384Priv, p384Pub := generateECDSAPEM(t, elliptic.P384())
+	_, _, err = jwtauth.New(jwtauth.Config{
+		Algorithm:  "ES256",
+		PrivateKey: p384Priv,
+		PublicKey:  p384Pub,
+	})
+	require.ErrorIs(t, err, jwtauth.ErrUnsupportedAlgorithm)
 }

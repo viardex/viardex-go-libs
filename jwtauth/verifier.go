@@ -35,6 +35,7 @@ func New(config Config) (*Signer, *Verifier, error) {
 	config.Algorithm = algorithm
 	config.PrivateKey = normalizeMultiline(config.PrivateKey)
 	config.PublicKey = normalizeMultiline(config.PublicKey)
+	config.AllowedAudiences = normalizeAudiences(config.AllowedAudiences)
 	return &Signer{key: privateKey, method: method}, &Verifier{key: publicKey, config: config}, nil
 }
 
@@ -50,12 +51,13 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 	if strings.TrimSpace(v.config.Issuer) == "" {
 		return Claims{}, ErrMissingIssuer
 	}
-	if strings.TrimSpace(v.config.Audience) == "" && len(v.config.AllowedAudiences) == 0 {
+	allowedAudiences := normalizeAudiences(v.config.AllowedAudiences)
+	if strings.TrimSpace(v.config.Audience) == "" && len(allowedAudiences) == 0 {
 		return Claims{}, ErrMissingAudience
 	}
 	claims := Claims{}
 	options := []jwt.ParserOption{jwt.WithIssuer(v.config.Issuer)}
-	if len(v.config.AllowedAudiences) == 0 {
+	if len(allowedAudiences) == 0 {
 		options = append(options, jwt.WithAudience(v.config.Audience))
 	}
 	token, err := jwt.ParseWithClaims(raw, &claims, func(token *jwt.Token) (any, error) {
@@ -79,16 +81,33 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 	if len(claims.Audience) == 0 {
 		return Claims{}, ErrMissingAudience
 	}
-	if len(v.config.AllowedAudiences) > 0 && !matchAudience(claims.Audience, v.config.AllowedAudiences) {
+	if len(allowedAudiences) > 0 && !matchAudience(claims.Audience, allowedAudiences) {
 		return Claims{}, ErrAudienceNotAllowed
 	}
 	return claims, nil
 }
 
+func normalizeAudiences(audiences []string) []string {
+	if len(audiences) == 0 {
+		return nil
+	}
+	normalized := make([]string, 0, len(audiences))
+	for _, aud := range audiences {
+		if trimmed := strings.TrimSpace(aud); trimmed != "" {
+			normalized = append(normalized, trimmed)
+		}
+	}
+	return normalized
+}
+
 func matchAudience(actual, allowed []string) bool {
 	for _, expected := range allowed {
+		expected = strings.TrimSpace(expected)
+		if expected == "" {
+			continue
+		}
 		for _, audience := range actual {
-			if audience == expected {
+			if strings.TrimSpace(audience) == expected {
 				return true
 			}
 		}

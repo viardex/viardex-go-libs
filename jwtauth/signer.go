@@ -3,6 +3,7 @@ package jwtauth
 import (
 	"bytes"
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
 	"errors"
@@ -127,18 +128,40 @@ func validateKeyForAlgorithm(algorithm string, privateKey, publicKey any) error 
 			}
 		}
 	case strings.HasPrefix(algorithm, "ES"):
+		expectedCurve := expectedECDSACurve(algorithm)
 		if privateKey != nil {
-			if _, ok := privateKey.(*ecdsa.PrivateKey); !ok {
+			ecKey, ok := privateKey.(*ecdsa.PrivateKey)
+			if !ok {
 				return fmt.Errorf("%w: ECDSA private key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+			if expectedCurve != nil && ecKey.Curve != expectedCurve {
+				return fmt.Errorf("%w: ECDSA %s curve required for %s", ErrUnsupportedAlgorithm, expectedCurve.Params().Name, algorithm)
 			}
 		}
 		if publicKey != nil {
-			if _, ok := publicKey.(*ecdsa.PublicKey); !ok {
+			ecKey, ok := publicKey.(*ecdsa.PublicKey)
+			if !ok {
 				return fmt.Errorf("%w: ECDSA public key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+			if expectedCurve != nil && ecKey.Curve != expectedCurve {
+				return fmt.Errorf("%w: ECDSA %s curve required for %s", ErrUnsupportedAlgorithm, expectedCurve.Params().Name, algorithm)
 			}
 		}
 	}
 	return nil
+}
+
+func expectedECDSACurve(algorithm string) elliptic.Curve {
+	switch algorithm {
+	case "ES256":
+		return elliptic.P256()
+	case "ES384":
+		return elliptic.P384()
+	case "ES512":
+		return elliptic.P521()
+	default:
+		return nil
+	}
 }
 
 func publicKeysMatch(first, second any) bool {

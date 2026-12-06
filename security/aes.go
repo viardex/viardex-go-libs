@@ -90,8 +90,23 @@ func DecryptWithLegacyFallback(encrypted, passphrase string) (string, error) {
 	return DecryptLegacyCBC(encrypted, passphrase)
 }
 
+// DecryptWithFallback tries primaryPassphrase and fallbackPassphrases using strict v1: AES-256-GCM decryption only.
+// For unauthenticated legacy OpenSSL CBC payloads, use DecryptWithLegacyKeyFallback.
 func DecryptWithFallback(encrypted, primaryPassphrase string, fallbackPassphrases ...string) (string, error) {
-	plaintext, err := Decrypt(encrypted, primaryPassphrase)
+	return decryptWithPassphrases(Decrypt, encrypted, primaryPassphrase, fallbackPassphrases...)
+}
+
+// DecryptWithLegacyKeyFallback explicitly permits multi-passphrase decryption of both v1: and legacy CBC payloads during key rotation migrations.
+func DecryptWithLegacyKeyFallback(encrypted, primaryPassphrase string, fallbackPassphrases ...string) (string, error) {
+	return decryptWithPassphrases(DecryptWithLegacyFallback, encrypted, primaryPassphrase, fallbackPassphrases...)
+}
+
+func decryptWithPassphrases(
+	decryptFn func(encrypted, passphrase string) (string, error),
+	encrypted, primaryPassphrase string,
+	fallbackPassphrases ...string,
+) (string, error) {
+	plaintext, err := decryptFn(encrypted, primaryPassphrase)
 	if err == nil {
 		return plaintext, nil
 	}
@@ -99,7 +114,7 @@ func DecryptWithFallback(encrypted, primaryPassphrase string, fallbackPassphrase
 		if strings.TrimSpace(fallback) == "" {
 			continue
 		}
-		if plaintext, fbErr := Decrypt(encrypted, fallback); fbErr == nil {
+		if plaintext, fbErr := decryptFn(encrypted, fallback); fbErr == nil {
 			return plaintext, nil
 		}
 	}

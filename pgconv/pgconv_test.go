@@ -212,10 +212,14 @@ func TestPGConv_NonFiniteAndNegativeGuards(t *testing.T) {
 	if got := pgconv.NumericToString(pgconv.FloatToNumeric(negZero)); got != "0.00" {
 		t.Fatalf("expected 0.00 for -0.0, got %s", got)
 	}
-	if got := pgconv.NumericToString(pgtype.Numeric{Valid: true, NaN: true}); got != "0.00" {
+	nanNumeric := pgconv.FloatToNumeric(12.34)
+	nanNumeric.NaN = true
+	if got := pgconv.NumericToString(nanNumeric); got != "0.00" {
 		t.Fatalf("expected 0.00 for NaN numeric, got %s", got)
 	}
-	if got := pgconv.NumericToString(pgtype.Numeric{Valid: true, InfinityModifier: pgtype.Infinity}); got != "0.00" {
+	infNumeric := pgconv.FloatToNumeric(12.34)
+	infNumeric.InfinityModifier = pgtype.Infinity
+	if got := pgconv.NumericToString(infNumeric); got != "0.00" {
 		t.Fatalf("expected 0.00 for infinite numeric, got %s", got)
 	}
 }
