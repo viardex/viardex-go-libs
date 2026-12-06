@@ -34,6 +34,8 @@ func New(config Config) (*Signer, *Verifier, error) {
 	config.Algorithm = algorithm
 	config.PrivateKey = normalizeMultiline(config.PrivateKey)
 	config.PublicKey = normalizeMultiline(config.PublicKey)
+	config.Audience = strings.TrimSpace(config.Audience)
+	config.AllowedAudiences = normalizeAudiences(config.AllowedAudiences)
 	return &Signer{key: privateKey, method: method}, &Verifier{key: publicKey, config: config}, nil
 }
 
@@ -46,9 +48,15 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 	if v == nil || v.key == nil {
 		return Claims{}, ErrVerificationKeyMissing
 	}
+	if strings.TrimSpace(v.config.Issuer) == "" {
+		return Claims{}, ErrMissingIssuer
+	}
+	if v.config.Audience == "" && len(v.config.AllowedAudiences) == 0 {
+		return Claims{}, ErrMissingAudience
+	}
 	claims := Claims{}
 	options := []jwt.ParserOption{jwt.WithIssuer(v.config.Issuer)}
-	if v.config.Audience != "" && len(v.config.AllowedAudiences) == 0 {
+	if len(v.config.AllowedAudiences) == 0 {
 		options = append(options, jwt.WithAudience(v.config.Audience))
 	}
 	token, err := jwt.ParseWithClaims(raw, &claims, func(token *jwt.Token) (any, error) {
@@ -78,10 +86,27 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 	return claims, nil
 }
 
+func normalizeAudiences(audiences []string) []string {
+	if len(audiences) == 0 {
+		return nil
+	}
+	normalized := make([]string, 0, len(audiences))
+	for _, aud := range audiences {
+		if trimmed := strings.TrimSpace(aud); trimmed != "" {
+			normalized = append(normalized, trimmed)
+		}
+	}
+	return normalized
+}
+
 func matchAudience(actual, allowed []string) bool {
 	for _, expected := range allowed {
+		expected = strings.TrimSpace(expected)
+		if expected == "" {
+			continue
+		}
 		for _, audience := range actual {
-			if audience == expected {
+			if strings.TrimSpace(audience) == expected {
 				return true
 			}
 		}
@@ -136,6 +161,18 @@ func parsePrivateKey(privateKey string) (any, error) {
 
 func generateEphemeralRSAKey() (*rsa.PrivateKey, *rsa.PublicKey, error) {
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return nil, nil, err
+	}
+	return privateKey, &privateKey.PublicKey, nil
+}
+
+func generateEphemeralECDSAKey(algorithm string) (*ecdsa.PrivateKey, *ecdsa.PublicKey, error) {
+	curve := expectedECDSACurve(strings.ToUpper(algorithm))
+	if curve == nil {
+		return nil, nil, fmt.Errorf("%w: %s", ErrUnsupportedAlgorithm, algorithm)
+	}
+	privateKey, err := ecdsa.GenerateKey(curve, rand.Reader)
 	if err != nil {
 		return nil, nil, err
 	}

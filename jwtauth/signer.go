@@ -3,6 +3,7 @@ package jwtauth
 import (
 	"bytes"
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
 	"errors"
@@ -98,12 +99,69 @@ func resolveKeys(config Config, algorithm string) (publicKey, privateKey any, er
 		}
 	}
 	if privateKey == nil && publicKey == nil {
-		privateKey, publicKey, err = generateEphemeralRSAKey()
+		if strings.HasPrefix(algorithm, "ES") {
+			privateKey, publicKey, err = generateEphemeralECDSAKey(algorithm)
+		} else {
+			privateKey, publicKey, err = generateEphemeralRSAKey()
+		}
 		if err != nil {
 			return nil, nil, fmt.Errorf("generate ephemeral JWT key: %w", err)
 		}
 	}
+	if err := validateKeyForAlgorithm(algorithm, privateKey, publicKey); err != nil {
+		return nil, nil, err
+	}
 	return publicKey, privateKey, nil
+}
+
+func validateKeyForAlgorithm(algorithm string, privateKey, publicKey any) error {
+	switch {
+	case strings.HasPrefix(algorithm, "RS"):
+		if privateKey != nil {
+			if _, ok := privateKey.(*rsa.PrivateKey); !ok {
+				return fmt.Errorf("%w: RSA private key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+		}
+		if publicKey != nil {
+			if _, ok := publicKey.(*rsa.PublicKey); !ok {
+				return fmt.Errorf("%w: RSA public key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+		}
+	case strings.HasPrefix(algorithm, "ES"):
+		expectedCurve := expectedECDSACurve(algorithm)
+		if privateKey != nil {
+			ecKey, ok := privateKey.(*ecdsa.PrivateKey)
+			if !ok {
+				return fmt.Errorf("%w: ECDSA private key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+			if expectedCurve != nil && ecKey.Curve != expectedCurve {
+				return fmt.Errorf("%w: ECDSA %s curve required for %s", ErrUnsupportedAlgorithm, expectedCurve.Params().Name, algorithm)
+			}
+		}
+		if publicKey != nil {
+			ecKey, ok := publicKey.(*ecdsa.PublicKey)
+			if !ok {
+				return fmt.Errorf("%w: ECDSA public key required for %s", ErrUnsupportedAlgorithm, algorithm)
+			}
+			if expectedCurve != nil && ecKey.Curve != expectedCurve {
+				return fmt.Errorf("%w: ECDSA %s curve required for %s", ErrUnsupportedAlgorithm, expectedCurve.Params().Name, algorithm)
+			}
+		}
+	}
+	return nil
+}
+
+func expectedECDSACurve(algorithm string) elliptic.Curve {
+	switch algorithm {
+	case "ES256":
+		return elliptic.P256()
+	case "ES384":
+		return elliptic.P384()
+	case "ES512":
+		return elliptic.P521()
+	default:
+		return nil
+	}
 }
 
 func publicKeysMatch(first, second any) bool {

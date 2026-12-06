@@ -15,6 +15,9 @@ import (
 // ErrLockNotAcquired indicates an exclusive distributed lock could not be acquired.
 var ErrLockNotAcquired = errors.New("redislock: lock not acquired")
 
+// ErrLockerNotConfigured indicates the locker or lock handle has no backing Redis client.
+var ErrLockerNotConfigured = errors.New("redislock: redis lock client is not configured")
+
 const (
 	releaseLockLua = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end`
 	extendLockLua  = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("pexpire", KEYS[1], ARGV[2]) else return 0 end`
@@ -58,10 +61,7 @@ func (l *Locker) NewLock(key string, ttl time.Duration) *Lock {
 // WithLock tries to acquire key for ttl, runs fn if acquired, and releases with a bounded context.
 func (l *Locker) WithLock(ctx context.Context, key string, ttl time.Duration, fn func(context.Context) error) (bool, error) {
 	if l == nil || l.client == nil {
-		if fn == nil {
-			return false, nil
-		}
-		return true, fn(ctx)
+		return false, ErrLockerNotConfigured
 	}
 	lock := l.NewLock(key, ttl)
 	acquired, err := lock.TryAcquire(ctx)
@@ -92,7 +92,7 @@ func (d *Lock) Token() string { return d.token }
 // TryAcquire attempts a non-blocking atomic acquisition via Redis SET NX PX.
 func (d *Lock) TryAcquire(ctx context.Context) (bool, error) {
 	if d == nil || d.client == nil {
-		return false, nil
+		return false, ErrLockerNotConfigured
 	}
 	return d.client.SetNX(ctx, d.key, d.token, d.ttl).Result()
 }
@@ -132,7 +132,7 @@ func (d *Lock) AcquireWithWait(ctx context.Context, maxWait, retryInterval time.
 // Extend refreshes the lock TTL only if this handle still owns the key.
 func (d *Lock) Extend(ctx context.Context, ttl time.Duration) (bool, error) {
 	if d == nil || d.client == nil {
-		return false, nil
+		return false, ErrLockerNotConfigured
 	}
 	if ttl <= 0 {
 		ttl = d.ttl
@@ -147,7 +147,7 @@ func (d *Lock) Extend(ctx context.Context, ttl time.Duration) (bool, error) {
 // Release deletes the lock key only if its stored value matches this handle's owner token.
 func (d *Lock) Release(ctx context.Context) (bool, error) {
 	if d == nil || d.client == nil {
-		return false, nil
+		return false, ErrLockerNotConfigured
 	}
 	res, err := d.client.Eval(ctx, releaseLockLua, []string{d.key}, d.token).Int64()
 	if err != nil {

@@ -61,12 +61,22 @@ func TestAES256_LegacyCBCCompatibility(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to encrypt legacy CBC: %v", err)
 		}
-		dec, err := security.Decrypt(enc, passphrase)
+		if _, err := security.Decrypt(enc, passphrase); err == nil {
+			t.Fatalf("expected standard Decrypt to reject unauthenticated legacy CBC ciphertext")
+		}
+		dec, err := security.DecryptLegacyCBC(enc, passphrase)
 		if err != nil {
-			t.Fatalf("failed to decrypt legacy CBC ciphertext: %v", err)
+			t.Fatalf("failed to decrypt legacy CBC ciphertext explicitly: %v", err)
 		}
 		if dec != pt {
 			t.Fatalf("expected plaintext %q, got %q", pt, dec)
+		}
+		decFb, err := security.DecryptWithLegacyFallback(enc, passphrase)
+		if err != nil || decFb != pt {
+			t.Fatalf("expected DecryptWithLegacyFallback to return %q, got %q err=%v", pt, decFb, err)
+		}
+		if _, err := security.DecryptWithFallback(enc, passphrase); err == nil {
+			t.Fatalf("expected DecryptWithFallback to reject unauthenticated legacy CBC ciphertext")
 		}
 	}
 }

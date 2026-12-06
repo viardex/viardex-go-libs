@@ -2,6 +2,7 @@ package redislock
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -122,5 +123,31 @@ func TestLocker_AcquireWithWaitAndWithLock(t *testing.T) {
 	ok, err := waiter.AcquireWithWait(ctx, 300*time.Millisecond, 15*time.Millisecond)
 	if err != nil || !ok {
 		t.Fatalf("expected waiter to acquire after holder release; ok=%v err=%v", ok, err)
+	}
+}
+
+func TestLocker_FailClosedWhenUnconfigured(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	var nilLocker *Locker
+	ran := false
+	acquired, err := nilLocker.WithLock(ctx, "job-1", time.Second, func(context.Context) error {
+		ran = true
+		return nil
+	})
+	if acquired || ran || !errors.Is(err, ErrLockerNotConfigured) {
+		t.Fatalf("expected ErrLockerNotConfigured without running fn; acquired=%v ran=%v err=%v", acquired, ran, err)
+	}
+
+	emptyLocker := New(nil, "")
+	if ok, err := emptyLocker.NewLock("k", time.Second).TryAcquire(ctx); ok || !errors.Is(err, ErrLockerNotConfigured) {
+		t.Fatalf("expected TryAcquire to fail closed, ok=%v err=%v", ok, err)
+	}
+	if ok, err := emptyLocker.NewLock("k", time.Second).Extend(ctx, time.Second); ok || !errors.Is(err, ErrLockerNotConfigured) {
+		t.Fatalf("expected Extend to fail closed, ok=%v err=%v", ok, err)
+	}
+	if ok, err := emptyLocker.NewLock("k", time.Second).Release(ctx); ok || !errors.Is(err, ErrLockerNotConfigured) {
+		t.Fatalf("expected Release to fail closed, ok=%v err=%v", ok, err)
 	}
 }
