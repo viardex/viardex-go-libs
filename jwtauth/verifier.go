@@ -35,6 +35,7 @@ func New(config Config) (*Signer, *Verifier, error) {
 	config.Algorithm = algorithm
 	config.PrivateKey = normalizeMultiline(config.PrivateKey)
 	config.PublicKey = normalizeMultiline(config.PublicKey)
+	config.Audience = strings.TrimSpace(config.Audience)
 	config.AllowedAudiences = normalizeAudiences(config.AllowedAudiences)
 	return &Signer{key: privateKey, method: method}, &Verifier{key: publicKey, config: config}, nil
 }
@@ -51,13 +52,12 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 	if strings.TrimSpace(v.config.Issuer) == "" {
 		return Claims{}, ErrMissingIssuer
 	}
-	allowedAudiences := normalizeAudiences(v.config.AllowedAudiences)
-	if strings.TrimSpace(v.config.Audience) == "" && len(allowedAudiences) == 0 {
+	if v.config.Audience == "" && len(v.config.AllowedAudiences) == 0 {
 		return Claims{}, ErrMissingAudience
 	}
 	claims := Claims{}
 	options := []jwt.ParserOption{jwt.WithIssuer(v.config.Issuer)}
-	if len(allowedAudiences) == 0 {
+	if len(v.config.AllowedAudiences) == 0 {
 		options = append(options, jwt.WithAudience(v.config.Audience))
 	}
 	token, err := jwt.ParseWithClaims(raw, &claims, func(token *jwt.Token) (any, error) {
@@ -81,7 +81,7 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 	if len(claims.Audience) == 0 {
 		return Claims{}, ErrMissingAudience
 	}
-	if len(allowedAudiences) > 0 && !matchAudience(claims.Audience, allowedAudiences) {
+	if len(v.config.AllowedAudiences) > 0 && !matchAudience(claims.Audience, v.config.AllowedAudiences) {
 		return Claims{}, ErrAudienceNotAllowed
 	}
 	return claims, nil
@@ -169,15 +169,8 @@ func generateEphemeralRSAKey() (*rsa.PrivateKey, *rsa.PublicKey, error) {
 }
 
 func generateEphemeralECDSAKey(algorithm string) (*ecdsa.PrivateKey, *ecdsa.PublicKey, error) {
-	var curve elliptic.Curve
-	switch strings.ToUpper(algorithm) {
-	case "ES256":
-		curve = elliptic.P256()
-	case "ES384":
-		curve = elliptic.P384()
-	case "ES512":
-		curve = elliptic.P521()
-	default:
+	curve := expectedECDSACurve(strings.ToUpper(algorithm))
+	if curve == nil {
 		return nil, nil, fmt.Errorf("%w: %s", ErrUnsupportedAlgorithm, algorithm)
 	}
 	privateKey, err := ecdsa.GenerateKey(curve, rand.Reader)
