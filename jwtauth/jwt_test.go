@@ -30,6 +30,7 @@ func TestSignerAndVerifier_SignAndParseHMAC(t *testing.T) {
 		RegisteredClaims: claims.RegisteredClaims,
 		Email:            "user@viardex.com",
 		Role:             "customer",
+		DeviceID:         "device-1",
 	}
 	tokenStr, err := signer.Sign(claims)
 	require.NoError(t, err)
@@ -39,6 +40,7 @@ func TestSignerAndVerifier_SignAndParseHMAC(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "user-12345", parsed.Subject)
 	assert.Equal(t, "user@viardex.com", parsed.Email)
+	assert.Equal(t, "device-1", parsed.DeviceID)
 }
 
 func TestNewRejectsMissingHMACKey(t *testing.T) {
