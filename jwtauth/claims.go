@@ -14,6 +14,7 @@ type Claims struct {
 	Permissions []string `json:"permissions,omitempty"`
 	Scope       string   `json:"scope,omitempty"`
 	Email       string   `json:"email,omitempty"`
+	DeviceID    string   `json:"device_id,omitempty"`
 }
 
 func NewClaims(subject, issuer, audience, id string, issuedAt, notBefore, expiresAt time.Time) Claims {
